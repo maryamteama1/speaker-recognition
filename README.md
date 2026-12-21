@@ -94,6 +94,37 @@ Settings are defined in `src/config.py`:
 | Random seed | 42 |
 | Test chunk length | 4 seconds |
 
+## Feature extraction (`src/feature_extractor.py`)
+
+Converts a mono 16 kHz waveform into a `(T, 39)` feature matrix.
+
+**Usage**
+
+    from src.feature_extractor import extract_features, FeatureExtractionError
+
+    try:
+        features = extract_features(audio)   # audio: 1-D float array, 16 kHz
+    except FeatureExtractionError:
+        ...                                  # silent or too-short audio: skip it
+
+**Processing steps**
+
+1. Input validation (sample rate, dtype, shape, NaN/Inf)
+2. Silence trimming at both ends (`top_db = 25`)
+3. Pre-emphasis, `y[n] = x[n] - 0.97 * x[n-1]`
+4. MFCC via librosa: 25 ms Hamming frames, 10 ms hop, 512-point FFT,
+   40 Mel filters, 13 coefficients
+5. Delta and delta-delta (13 + 13)
+6. CMVN per utterance, applied per feature dimension
+
+**Notes**
+
+- Silent, empty, or too-short audio raises `FeatureExtractionError`
+  (a subclass of `ValueError`); callers decide whether to skip the file.
+- Framing and windowing are performed once, inside librosa's MFCC computation.
+- CMVN statistics are computed per input clip, so short clips give less
+  stable estimates.
+
 ## Team responsibilities
 
 - **Member 1:** `src/config.py`, `src/data_loader.py` — configuration, audio loading, and train/test split.
